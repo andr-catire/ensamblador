@@ -232,3 +232,58 @@ FIN_GUARDAR:
     POP BX
     POP AX
     RET
+
+; =============================================================================
+; PROCEDIMIENTO P3: BUSQUEDAS VERTICALES (Arriba -> Abajo y Abajo -> Arriba)
+; =============================================================================
+BUSCAR_VER_ABAJO:
+    PUSH AX
+    PUSH BX
+    MOV AL, [FILA_ACT]
+    ADD AL, [LONG_PAL]
+    CMP AL, [N]
+    JA FIN_VER_CORTO            ; Se sale de N por abajo
+    MOV BX, 10                  ; Paso: +10 (bajar 1 fila)
+    JMP VER_COMUN
+
+BUSCAR_VER_ARRIBA:
+    PUSH AX
+    PUSH BX
+    MOV AL, [LONG_PAL]
+    DEC AL
+    CMP [FILA_ACT], AL
+    JB FIN_VER_CORTO            ; Se sale por arriba
+    MOV BX, -10                 ; Paso: -10 (subir 1 fila)
+
+VER_COMUN:
+    PUSH CX
+    PUSH DX
+    PUSH SI                     ; SI ya viene calculado desde MAIN
+    PUSH DI
+    MOV DI, 1
+    MOV CL, [LONG_PAL]
+    MOV CH, 0
+    DEC CX
+    JCXZ ACIERTO_VER
+
+COMP_VER:
+    ADD SI, BX                  ; Avanzar +10 (abajo) o -10 (arriba)
+    MOV AL, [SOPA + SI]
+    CMP AL, [PAL + DI]
+    JNE FIN_VER
+    INC DI
+    LOOP COMP_VER
+
+ACIERTO_VER:
+    MOV DL, 'V'
+    CALL GUARDAR_ACIERTO
+
+FIN_VER:
+    POP DI
+    POP SI
+    POP DX
+    POP CX
+FIN_VER_CORTO:
+    POP BX
+    POP AX
+    RET
