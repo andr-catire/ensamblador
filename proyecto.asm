@@ -23,7 +23,7 @@ N           DB 10
 
 ; 3. Palabra a buscar y su longitud
 PAL         DB 'HOLA'
-LONG_PAL    DB 4
+LONG_PAL    DB $ - PAL          ; Longitud automatica (se recalcula al cambiar PAL)
 
 ; 4. Variables de resultados (para P2, P3 y P4)
 CONTADOR    DB 0                ; Total de ocurrencias encontradas (VECES)
@@ -34,6 +34,10 @@ RES_DIR     DB 50 DUP(0)      ; Caracter 'H' (Horizontal) o 'V' (Vertical)
 ; 5. Variables auxiliares de recorrido para P1
 FILA_ACT    DB 0
 COL_ACT     DB 0
+
+; 6. Mensajes de salida (P4)
+MSG_VECES   DB 13, 10, 'VECES : $'
+MSG_TECLA   DB 13, 10, 'PRESIONE UNA TECLA...$'
 
 ; =========================================================================
 ; PROGRAMA PRINCIPAL
@@ -70,8 +74,8 @@ BUCLE_COL:
     ; Si coincide PAL[0], llamar a las busquedas activas:
     CALL BUSCAR_HOR_DER             ; (P1) Horizontal izquierda -> derecha
     CALL BUSCAR_HOR_IZQ             ; (P2) Horizontal derecha -> izquierda
-    ; CALL BUSCAR_VER_ABAJO         ; (P3) Descomentar cuando P3 entregue su rutina
-    ; CALL BUSCAR_VER_ARRIBA        ; (P3) Descomentar cuando P3 entregue su rutina
+    CALL BUSCAR_VER_ABAJO           ; (P3) Vertical arriba -> abajo
+    CALL BUSCAR_VER_ARRIBA          ; (P3) Vertical abajo -> arriba
 
 SIGUIENTE_COL:
     INC [COL_ACT]
@@ -82,9 +86,9 @@ SIGUIENTE_FILA:
     JMP BUCLE_FILA
 
 FIN_RECORRIDO:
-    ; CALL IMPRIMIR_RESULTADOS      ; (P4) Descomentar cuando P4 entregue su rutina
+    CALL IMPRIMIR_RESULTADOS        ; (P4) Muestra VECES y las coordenadas
 
-    ; Pausa temporal para probar tu avance antes de que P4 haga su parte:
+    ; Pausa final: esperar a que se presione cualquier tecla
     MOV AH, 07h                     ; Esperar pulsacion de tecla sin eco
     INT 21h
 
@@ -284,6 +288,129 @@ FIN_VER:
     POP DX
     POP CX
 FIN_VER_CORTO:
+    POP BX
+    POP AX
+    RET
+
+; =============================================================================
+; PROCEDIMIENTO P4: IMPRIMIR RESULTADOS POR PANTALLA (INT 21h)
+; Lee CONTADOR, RES_FILA, RES_COL y RES_DIR.
+; Formato de salida:
+;   VECES : <total>
+;   <fila>, <columna> <H|V>
+; =============================================================================
+IMPRIMIR_RESULTADOS:
+    PUSH AX
+    PUSH BX
+    PUSH CX
+    PUSH DX
+    PUSH SI
+    PUSH DI
+
+    ; 1. Imprimir el texto "VECES : "
+    MOV DX, OFFSET MSG_VECES
+    MOV AH, 09h                     ; INT 21h/AH=09h: imprimir cadena terminada en '$'
+    INT 21h
+
+    ; 2. Imprimir el contador total en decimal
+    MOV AL, [CONTADOR]
+    CALL IMPRIMIR_NUMERO
+
+    ; 3. Imprimir fin de linea y dejar una linea en blanco
+    MOV DL, 13
+    MOV AH, 02h
+    INT 21h
+    MOV DL, 10
+    INT 21h
+    MOV DL, 13
+    INT 21h
+    MOV DL, 10
+    INT 21h
+
+    ; 4. Recorrer los arreglos de resultados
+    MOV CL, [CONTADOR]
+    MOV CH, 0
+    MOV SI, 0                       ; SI = indice del resultado actual
+    CMP CX, 0
+    JE FIN_IMPRIMIR_RESULTADOS
+
+BUCLE_IMPRIMIR:
+    ; 5. Imprimir fila
+    MOV AL, [RES_FILA + SI]
+    CALL IMPRIMIR_NUMERO
+
+    ; 6. Imprimir ", "
+    MOV DL, ','
+    MOV AH, 02h                     ; INT 21h/AH=02h: imprimir un caracter
+    INT 21h
+    MOV DL, ' '
+    INT 21h
+
+    ; 7. Imprimir columna
+    MOV AL, [RES_COL + SI]
+    CALL IMPRIMIR_NUMERO
+
+    ; 8. Imprimir un espacio y la direccion ('H' o 'V')
+    MOV DL, ' '
+    INT 21h
+    MOV DL, [RES_DIR + SI]
+    INT 21h
+
+    ; 9. Imprimir fin de linea (CR + LF)
+    MOV DL, 13
+    INT 21h
+    MOV DL, 10
+    INT 21h
+
+    INC SI
+    LOOP BUCLE_IMPRIMIR
+
+FIN_IMPRIMIR_RESULTADOS:
+    ; 10. Aviso de pausa final (la cadena comienza con CR + LF)
+    MOV DX, OFFSET MSG_TECLA
+    MOV AH, 09h
+    INT 21h
+
+    POP DI
+    POP SI
+    POP DX
+    POP CX
+    POP BX
+    POP AX
+    RET
+
+; =============================================================================
+; PROCEDIMIENTO P4: IMPRIMIR UN NUMERO DECIMAL (0..99)
+; Entrada: AL = numero
+; =============================================================================
+IMPRIMIR_NUMERO:
+    PUSH AX
+    PUSH BX
+    PUSH CX
+    PUSH DX
+
+    MOV AH, 0
+    MOV BL, 10
+    DIV BL                          ; AL = decenas, AH = unidades
+    MOV CL, AH                      ; CL = unidades
+    MOV BL, AL                      ; BL = decenas
+
+    CMP BL, 0
+    JE IMPRIMIR_UNIDADES            ; Si no hay decenas, imprimir solo la unidad
+
+    MOV DL, BL
+    ADD DL, '0'
+    MOV AH, 02h
+    INT 21h
+
+IMPRIMIR_UNIDADES:
+    MOV DL, CL
+    ADD DL, '0'
+    MOV AH, 02h
+    INT 21h
+
+    POP DX
+    POP CX
     POP BX
     POP AX
     RET
