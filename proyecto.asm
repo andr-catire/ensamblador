@@ -1,6 +1,7 @@
-ORG 100h
+.MODEL SMALL
+.STACK 100h
 
-JMP MAIN
+.DATA
 
 ; =========================================================================
 ; CONTRATO DE DATOS COMPARTIDOS (P1)
@@ -41,10 +42,17 @@ MSG_POS     DB 13, 10, 13, 10, 'POSICIONES:', 13, 10, 13, 10, '$'
 MSG_MAS     DB 'MAS... PRESIONE UNA TECLA', 13, 10, '$'
 MSG_TECLA   DB 13, 10, 'PRESIONE UNA TECLA...$'
 
+.CODE
+
 ; =========================================================================
 ; PROGRAMA PRINCIPAL
 ; =========================================================================
-MAIN:
+MAIN PROC
+    ; En un EXE con .MODEL SMALL, DS no apunta al segmento de datos:
+    ; es obligatorio inicializarlo con la direccion del grupo de datos.
+    MOV AX, @DATA
+    MOV DS, AX
+
     MOV AL, 0
     MOV [FILA_ACT], AL
 
@@ -106,11 +114,12 @@ FIN_RECORRIDO:
     ; Finalizar programa y volver a DOS
     MOV AX, 4C00h
     INT 21h
+MAIN ENDP
 
 ; =============================================================================
 ; PROCEDIMIENTO P1: BUSQUEDA HORIZONTAL AL DERECHO (Izquierda -> Derecha)
 ; =============================================================================
-BUSCAR_HOR_DER:
+BUSCAR_HOR_DER PROC
     PUSH AX
     PUSH BX
     PUSH CX
@@ -158,11 +167,12 @@ FIN_HOR_DER:
     POP BX
     POP AX
     RET
+BUSCAR_HOR_DER ENDP
 
 ; =============================================================================
 ; PROCEDIMIENTO P2: BUSQUEDA HORIZONTAL AL REVES (Derecha -> Izquierda)
 ; =============================================================================
-BUSCAR_HOR_IZQ:
+BUSCAR_HOR_IZQ PROC
     PUSH AX
     PUSH BX
     PUSH CX
@@ -213,6 +223,7 @@ FIN_HOR_IZQ:
     POP BX
     POP AX
     RET
+BUSCAR_HOR_IZQ ENDP
 
 ; =============================================================================
 ; PROCEDIMIENTO P2: REGISTRO DE ACIERTO EN ARREGLOS DE RESULTADOS
@@ -220,7 +231,7 @@ FIN_HOR_IZQ:
 ;   DL = direccion ('H' o 'V')
 ;   Usa FILA_ACT, COL_ACT y CONTADOR
 ; =============================================================================
-GUARDAR_ACIERTO:
+GUARDAR_ACIERTO PROC
     PUSH AX
     PUSH BX
     PUSH SI
@@ -248,33 +259,46 @@ FIN_GUARDAR:
     POP BX
     POP AX
     RET
+GUARDAR_ACIERTO ENDP
 
 ; =============================================================================
 ; PROCEDIMIENTO P3: BUSQUEDAS VERTICALES (Arriba -> Abajo y Abajo -> Arriba)
 ; =============================================================================
-BUSCAR_VER_ABAJO:
+BUSCAR_VER_ABAJO PROC
     PUSH AX
     PUSH BX
     MOV AL, [FILA_ACT]
     ADD AL, [LONG_PAL]
     CMP AL, [N]
-    JA FIN_VER_CORTO            ; Se sale de N por abajo
+    JA FIN_VER_ABAJO            ; Se sale de N por abajo
     MOV BX, 10                  ; Paso: +10 (bajar 1 fila)
-    JMP VER_COMUN
+    CALL VER_COMUN
+FIN_VER_ABAJO:
+    POP BX
+    POP AX
+    RET
+BUSCAR_VER_ABAJO ENDP
 
-BUSCAR_VER_ARRIBA:
+BUSCAR_VER_ARRIBA PROC
     PUSH AX
     PUSH BX
     MOV AL, [LONG_PAL]
     DEC AL
     CMP [FILA_ACT], AL
-    JB FIN_VER_CORTO            ; Se sale por arriba
+    JB FIN_VER_ARRIBA           ; Se sale por arriba
     MOV BX, -10                 ; Paso: -10 (subir 1 fila)
+    CALL VER_COMUN
+FIN_VER_ARRIBA:
+    POP BX
+    POP AX
+    RET
+BUSCAR_VER_ARRIBA ENDP
 
-VER_COMUN:
+; Subrutina comun: BX = +10 (abajo) o -10 (arriba), SI ya calculado en MAIN
+VER_COMUN PROC
     PUSH CX
     PUSH DX
-    PUSH SI                     ; SI ya viene calculado desde MAIN
+    PUSH SI
     PUSH DI
     MOV DI, 1
     MOV CL, [LONG_PAL]
@@ -299,10 +323,8 @@ FIN_VER:
     POP SI
     POP DX
     POP CX
-FIN_VER_CORTO:
-    POP BX
-    POP AX
     RET
+VER_COMUN ENDP
 
 ; =============================================================================
 ; PROCEDIMIENTO P4: IMPRIMIR RESULTADOS POR PANTALLA (INT 21h)
@@ -311,7 +333,7 @@ FIN_VER_CORTO:
 ;   VECES : <total>
 ;   <fila>, <columna> <H|V>
 ; =============================================================================
-IMPRIMIR_RESULTADOS:
+IMPRIMIR_RESULTADOS PROC
     PUSH AX
     PUSH BX
     PUSH CX
@@ -401,12 +423,13 @@ FIN_IMPRIMIR_RESULTADOS:
     POP BX
     POP AX
     RET
+IMPRIMIR_RESULTADOS ENDP
 
 ; =============================================================================
 ; PROCEDIMIENTO P4: IMPRIMIR UN NUMERO DECIMAL
 ; Entrada: AX = numero
 ; =============================================================================
-IMPRIMIR_NUMERO:
+IMPRIMIR_NUMERO PROC
     PUSH AX
     PUSH BX
     PUSH CX
@@ -435,3 +458,6 @@ MOSTRAR_DIGITO:
     POP BX
     POP AX
     RET
+IMPRIMIR_NUMERO ENDP
+
+END MAIN
