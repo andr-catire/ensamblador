@@ -26,10 +26,10 @@ PAL         DB 'HOLA'
 LONG_PAL    DB $ - PAL          ; Longitud automatica (se recalcula al cambiar PAL)
 
 ; 4. Variables de resultados (para P2, P3 y P4)
-CONTADOR    DB 0                ; Total de ocurrencias encontradas (VECES)
-RES_FILA    DB 50 DUP(0)      ; Fila inicial de cada acierto (0..9)
-RES_COL     DB 50 DUP(0)      ; Columna inicial de cada acierto (0..9)
-RES_DIR     DB 50 DUP(0)      ; Caracter 'H' (Horizontal) o 'V' (Vertical)
+CONTADOR    DW 0                ; Total de ocurrencias encontradas (VECES)
+RES_FILA    DB 400 DUP(0)      ; Fila inicial de cada acierto (0..9)
+RES_COL     DB 400 DUP(0)      ; Columna inicial de cada acierto (0..9)
+RES_DIR     DB 400 DUP(0)      ; Caracter 'H' (Horizontal) o 'V' (Vertical)
 
 ; 5. Variables auxiliares de recorrido para P1
 FILA_ACT    DB 0
@@ -37,6 +37,8 @@ COL_ACT     DB 0
 
 ; 6. Mensajes de salida (P4)
 MSG_VECES   DB 13, 10, 'VECES : $'
+MSG_POS     DB 13, 10, 13, 10, 'POSICIONES:', 13, 10, 13, 10, '$'
+MSG_MAS     DB 'MAS... PRESIONE UNA TECLA', 13, 10, '$'
 MSG_TECLA   DB 13, 10, 'PRESIONE UNA TECLA...$'
 
 ; =========================================================================
@@ -75,6 +77,9 @@ BUCLE_COL:
 
     ; Si coincide PAL[0], llamar a las busquedas activas:
     CALL BUSCAR_HOR_DER             ; (P1) Horizontal izquierda -> derecha
+    MOV AL, [LONG_PAL]
+    CMP AL, 1                       ; Palabra de 1 letra: contar cada casilla
+    JE SIGUIENTE_COL                ; una sola vez, no en las 4 direcciones
     CALL BUSCAR_HOR_IZQ             ; (P2) Horizontal derecha -> izquierda
     CALL BUSCAR_VER_ABAJO           ; (P3) Vertical arriba -> abajo
     CALL BUSCAR_VER_ARRIBA          ; (P3) Vertical abajo -> arriba
@@ -220,12 +225,11 @@ GUARDAR_ACIERTO:
     PUSH BX
     PUSH SI
 
-    MOV BL, [CONTADOR]
-    CMP BL, 50
-    JAE FIN_GUARDAR                 ; Evita desbordar los arreglos de tamano 50
+    MOV BX, [CONTADOR]
+    CMP BX, 400
+    JAE FIN_GUARDAR                 ; Evita desbordar los arreglos de tamano 400
 
-    MOV BH, 0
-    MOV SI, BX                      ; SI = indice del acierto actual (0..49)
+    MOV SI, BX                      ; SI = indice del acierto actual
 
     MOV AL, [FILA_ACT]
     MOV [RES_FILA + SI], AL
@@ -235,9 +239,9 @@ GUARDAR_ACIERTO:
 
     MOV [RES_DIR + SI], DL
 
-    MOV AL, [CONTADOR]
-    INC AL
-    MOV [CONTADOR], AL
+    MOV AX, [CONTADOR]
+    INC AX
+    MOV [CONTADOR], AX
 
 FIN_GUARDAR:
     POP SI
@@ -321,30 +325,38 @@ IMPRIMIR_RESULTADOS:
     INT 21h
 
     ; 2. Imprimir el contador total en decimal
-    MOV AL, [CONTADOR]
+    MOV AX, [CONTADOR]
     CALL IMPRIMIR_NUMERO
 
-    ; 3. Imprimir fin de linea y dejar una linea en blanco
-    MOV DL, 13
-    MOV AH, 02h
-    INT 21h
-    MOV DL, 10
-    INT 21h
-    MOV DL, 13
-    INT 21h
-    MOV DL, 10
+    ; 3. Imprimir el encabezado "POSICIONES:"
+    LEA DX, [MSG_POS]
+    MOV AH, 09h
     INT 21h
 
     ; 4. Recorrer los arreglos de resultados
     MOV SI, 0                       ; SI = indice del resultado actual
-    MOV AL, [CONTADOR]
-    MOV AH, 0
+    MOV CX, 0                       ; CX = lineas mostradas en esta pantalla
+    MOV AX, [CONTADOR]
     CMP AX, 0
     JE FIN_IMPRIMIR_RESULTADOS
 
 BUCLE_IMPRIMIR:
+    ; Pausa cada 18 lineas para que los resultados no se pierdan
+    CMP CX, 18
+    JB IMPRIMIR_LINEA
+    LEA DX, [MSG_MAS]
+    MOV AH, 09h
+    INT 21h
+    MOV AH, 07h
+    INT 21h
+    MOV CX, 0
+
+IMPRIMIR_LINEA:
+    INC CX
+
     ; 5. Imprimir fila
     MOV AL, [RES_FILA + SI]
+    MOV AH, 0
     CALL IMPRIMIR_NUMERO
 
     ; 6. Imprimir ", "
@@ -356,10 +368,12 @@ BUCLE_IMPRIMIR:
 
     ; 7. Imprimir columna
     MOV AL, [RES_COL + SI]
+    MOV AH, 0
     CALL IMPRIMIR_NUMERO
 
     ; 8. Imprimir un espacio y la direccion ('H' o 'V')
     MOV DL, ' '
+    MOV AH, 02h
     INT 21h
     MOV DL, [RES_DIR + SI]
     INT 21h
@@ -371,9 +385,7 @@ BUCLE_IMPRIMIR:
     INT 21h
 
     INC SI
-    MOV AL, [CONTADOR]              ; Recargar el total tras los INT 21h
-    MOV AH, 0
-    CMP SI, AX
+    CMP SI, [CONTADOR]
     JB BUCLE_IMPRIMIR
 
 FIN_IMPRIMIR_RESULTADOS:
@@ -391,8 +403,8 @@ FIN_IMPRIMIR_RESULTADOS:
     RET
 
 ; =============================================================================
-; PROCEDIMIENTO P4: IMPRIMIR UN NUMERO DECIMAL (0..99)
-; Entrada: AL = numero
+; PROCEDIMIENTO P4: IMPRIMIR UN NUMERO DECIMAL
+; Entrada: AX = numero
 ; =============================================================================
 IMPRIMIR_NUMERO:
     PUSH AX
@@ -400,25 +412,23 @@ IMPRIMIR_NUMERO:
     PUSH CX
     PUSH DX
 
-    MOV AH, 0
-    MOV BL, 10
-    DIV BL                          ; AL = decenas, AH = unidades
-    MOV CL, AH                      ; CL = unidades
-    MOV BL, AL                      ; BL = decenas
+    MOV BX, 10
+    MOV CX, 0                       ; CX = cantidad de digitos
 
-    CMP BL, 0
-    JE IMPRIMIR_UNIDADES            ; Si no hay decenas, imprimir solo la unidad
+SACAR_DIGITO:
+    MOV DX, 0
+    DIV BX                          ; AX = cociente, DX = digito
+    PUSH DX
+    INC CX
+    CMP AX, 0
+    JNE SACAR_DIGITO
 
-    MOV DL, BL
+MOSTRAR_DIGITO:
+    POP DX
     ADD DL, '0'
     MOV AH, 02h
     INT 21h
-
-IMPRIMIR_UNIDADES:
-    MOV DL, CL
-    ADD DL, '0'
-    MOV AH, 02h
-    INT 21h
+    LOOP MOSTRAR_DIGITO
 
     POP DX
     POP CX
