@@ -336,10 +336,10 @@ IMPRIMIR_RESULTADOS:
     INT 21h
 
     ; 4. Recorrer los arreglos de resultados
-    MOV CL, [CONTADOR]
-    MOV CH, 0
     MOV SI, 0                       ; SI = indice del resultado actual
-    CMP CX, 0
+    MOV AL, [CONTADOR]
+    MOV AH, 0
+    CMP AX, 0
     JE FIN_IMPRIMIR_RESULTADOS
 
 BUCLE_IMPRIMIR:
@@ -371,7 +371,10 @@ BUCLE_IMPRIMIR:
     INT 21h
 
     INC SI
-    LOOP BUCLE_IMPRIMIR
+    MOV AL, [CONTADOR]              ; Recargar el total tras los INT 21h
+    MOV AH, 0
+    CMP SI, AX
+    JB BUCLE_IMPRIMIR
 
 FIN_IMPRIMIR_RESULTADOS:
     ; 10. Aviso de pausa final (la cadena comienza con CR + LF)
