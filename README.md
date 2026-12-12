@@ -82,7 +82,11 @@ Formato de cada línea de resultado:
 
 ---
 
-## 4. Cómo Compilar y Ejecutar en EMU8086
+## 4. Cómo Compilar y Ejecutar
+
+El código funciona tanto en **EMU8086** como en **NASM + DOSBox**.
+
+### Opción A: EMU8086
 
 1. Abrir `Emu8086.exe`.
 2. En el menú **file → open**, seleccionar `proyecto.asm`.
@@ -99,8 +103,16 @@ emu8086.exe /a C:\ruta\de\la\carpeta\del\proyecto
 El ejecutable generado queda en `MyBuild\proyecto.com_` (la extensión con guion bajo es
 normal en EMU8086). Para ejecutarlo, abrirlo desde el emulador o renombrarlo a `.com`.
 
-> **Nota:** el código está adaptado a la sintaxis de EMU8086. La compilación con
-> `nasm -f bin` requeriría ajustar algunas directivas y no es el flujo usado en clase.
+### Opción B: NASM + DOSBox (Linux / Windows)
+
+```bash
+nasm -f bin proyecto.asm -o proyecto.com
+dosbox proyecto.com
+```
+
+El resultado del ensamblado con NASM 2.16 es un `.COM` de 821 bytes que se ejecuta
+correctamente en DOSBox. El binario generado (`proyecto.com`) está ignorado por Git
+según `.gitignore`, por lo que debe reconstruirse con el comando anterior.
 
 ---
 

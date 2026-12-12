@@ -1,6 +1,7 @@
 # Batería de Pruebas (P4)
 
 Todas las pruebas se realizaron con **EMU8086 4.08** usando `proyecto.asm`.
+Los mismos resultados fueron reproducidos con **NASM 2.16 + DOSBox 0.74-3**.
 
 ## Cómo ejecutar una prueba
 

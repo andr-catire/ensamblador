@@ -43,14 +43,16 @@ MSG_TECLA   DB 13, 10, 'PRESIONE UNA TECLA...$'
 ; PROGRAMA PRINCIPAL
 ; =========================================================================
 MAIN:
-    MOV [FILA_ACT], 0
+    MOV AL, 0
+    MOV [FILA_ACT], AL
 
 BUCLE_FILA:
     MOV AL, [FILA_ACT]
     CMP AL, [N]
     JAE FIN_RECORRIDO               ; Si FILA_ACT >= N, termina toda la matriz
 
-    MOV [COL_ACT], 0
+    MOV AL, 0
+    MOV [COL_ACT], AL
 
 BUCLE_COL:
     MOV AL, [COL_ACT]
@@ -78,11 +80,15 @@ BUCLE_COL:
     CALL BUSCAR_VER_ARRIBA          ; (P3) Vertical abajo -> arriba
 
 SIGUIENTE_COL:
-    INC [COL_ACT]
+    MOV AL, [COL_ACT]
+    INC AL
+    MOV [COL_ACT], AL
     JMP BUCLE_COL
 
 SIGUIENTE_FILA:
-    INC [FILA_ACT]
+    MOV AL, [FILA_ACT]
+    INC AL
+    MOV [FILA_ACT], AL
     JMP BUCLE_FILA
 
 FIN_RECORRIDO:
@@ -229,7 +235,9 @@ GUARDAR_ACIERTO:
 
     MOV [RES_DIR + SI], DL
 
-    INC [CONTADOR]
+    MOV AL, [CONTADOR]
+    INC AL
+    MOV [CONTADOR], AL
 
 FIN_GUARDAR:
     POP SI
@@ -308,7 +316,7 @@ IMPRIMIR_RESULTADOS:
     PUSH DI
 
     ; 1. Imprimir el texto "VECES : "
-    MOV DX, OFFSET MSG_VECES
+    LEA DX, [MSG_VECES]
     MOV AH, 09h                     ; INT 21h/AH=09h: imprimir cadena terminada en '$'
     INT 21h
 
@@ -367,7 +375,7 @@ BUCLE_IMPRIMIR:
 
 FIN_IMPRIMIR_RESULTADOS:
     ; 10. Aviso de pausa final (la cadena comienza con CR + LF)
-    MOV DX, OFFSET MSG_TECLA
+    LEA DX, [MSG_TECLA]
     MOV AH, 09h
     INT 21h
 
